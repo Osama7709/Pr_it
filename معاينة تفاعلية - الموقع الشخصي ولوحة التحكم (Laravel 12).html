@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>معاينة تفاعلية - الموقع الشخصي ولوحة التحكم (Laravel 12)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'system-ui', 'sans-serif'],
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        :root {
+            --color-primary: #0f766e;
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        .bg-primary {
+            background-color: var(--color-primary);
+        }
+        .text-primary {
+            color: var(--color-primary);
+        }
+        .border-primary {
+            border-color: var(--color-primary);
+        }
+        .bg-primary-soft {
+            background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+        }
+        .hover\:bg-primary-dark:hover {
+            background-color: color-mix(in srgb, var(--color-primary) 86%, #000000);
+        }
+    </style>
+</head>
+<body class="font-sans antialiased bg-stone-50 text-stone-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen">
+
+    <!-- Preview Control Strip -->
+    <div class="bg-zinc-900 text-zinc-100 border-b border-zinc-800 px-4 py-2 text-xs">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="font-semibold">معاينة تفاعلية للموقع ولوحة التحكم</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-switch-public" class="px-3 py-1 rounded-lg font-semibold bg-primary text-white transition-colors">
+                    الموقع العام
+                </button>
+                <button type="button" id="btn-switch-admin" class="px-3 py-1 rounded-lg font-semibold bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition-colors">
+                    لوحة التحكم
+                </button>
+                <button type="button" id="btn-toggle-data-mode" class="px-3 py-1 rounded-lg font-medium border border-zinc-700 text-zinc-200 hover:border-zinc-500 transition-colors">
+                    معاينة الحالة الفارغة
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast-box" class="fixed bottom-5 left-5 z-50 hidden max-w-sm px-4 py-3 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-sm font-medium shadow-lg border border-zinc-700 dark:border-stone-200"></div>
+
+    <!-- Main App Root -->
+    <div id="app-root"></div>
+
+    <!-- Project Gallery Lightbox -->
+    <div id="lightbox" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm items-center justify-center p-4">
+        <div class="max-w-3xl w-full bg-white dark:bg-zinc-900 rounded-2xl overflow-hidden border border-stone-200 dark:border-zinc-800">
+            <div class="flex items-center justify-between px-5 py-3 border-b border-stone-200 dark:border-zinc-800">
+                <span id="lightbox-caption" class="text-sm font-semibold"></span>
+                <button type="button" id="lightbox-close" class="text-xs font-semibold text-stone-500 hover:text-stone-900 dark:hover:text-white">إغلاق</button>
+            </div>
+            <div id="lightbox-body" class="p-8 flex items-center justify-center bg-stone-100 dark:bg-zinc-950 min-h-[280px]"></div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const sampleDataset = {
+                profile: {
+                    name: 'طارق العتيبي',
+                    email: 'admin@portfolio.local',
+                    job_title: 'مهندس برمجيات ومطور تطبيقات ويب (Laravel)',
+                    bio: 'أعمل على تصميم وبناء أنظمة ويب متكاملة باستخدام Laravel وقواعد البيانات العلائقية، مع تركيز على الأداء العالي، بنية الشيفرة النظيفة، وتجربة المستخدم العربية المتقنة.',
+                    phone: '+966 50 000 0000',
+                    location: 'الرياض، المملكة العربية السعودية',
+                    is_available_for_hire: true,
+                    has_cv: true,
+                },
+                settings: {
+                    site_name: 'معرض أعمالي',
+                    site_tagline: 'تطوير أنظمة الويب والحلول البرمجية',
+                    contact_email: 'admin@portfolio.local',
+                    footer_text: 'جميع الحقوق محفوظة.',
+                    theme_mode: 'light',
+                    primary_color: '#0f766e',
+                    show_hero: true,
+                    show_about: true,
+                    show_services: true,
+                    show_skills: true,
+                    show_projects: true,
+                    show_timeline: true,
+                    show_contact: true,
+                    services: [
+                        { title: 'تطوير تطبيقات الويب بـ Laravel', description: 'بناء أنظمة إدارية ومنصات أعمال قابلة للتوسع مع لوحات تحكم متكاملة.' },
+                        { title: 'تصميم واجهات برمجة التطبيقات (APIs)', description: 'بناء واجهات RESTful آمنة وموثقة لربط تطبيقات الجوال والأنظمة الخارجية.' },
+                        { title: 'تحسين الأداء وقواعد البيانات', description: 'مراجعة الاستعلامات، الفهرسة، وتخفيف زمن الاستجابة في المشاريع القائمة.' },
+                    ],
+                },
+                categories: [
+                    { id: 1, name: 'أنظمة إدارية', slug: 'admin-systems' },
+                    { id: 2, name: 'تطبيقات ويب', slug: 'web-apps' },
+                    { id: 3, name: 'واجهات برمجية', slug: 'apis' },
+                ],
+                technologies: [
+                    { id: 1, name: 'Laravel 12', slug: 'laravel', color: '#dc2626' },
+                    { id: 2, name: 'Tailwind CSS', slug: 'tailwind', color: '#0284c7' },
+                    { id: 3, name: 'MySQL', slug: 'mysql', color: '#d97706' },
+                    { id: 4, name: 'SQLite', slug: 'sqlite', color: '#0f766e' },
+                ],
+                skills: [
+                    { id: 1, name: 'PHP / Laravel', icon: 'laravel', proficiency: 92 },
+                    { id: 2, name: 'MySQL & SQLite', icon: 'sql', proficiency: 88 },
+                    { id: 3, name: 'Tailwind CSS & Blade', icon: 'ui', proficiency: 85 },
+                    { id: 4, name: 'REST APIs & Auth', icon: 'api', proficiency: 90 },
+                ],
+                projects: [
+                    {
+                        id: 1,
+                        title: 'نظام إدارة المخزون والمحاسبة المصغر',
+                        slug: 'mini-erp-inventory',
+                        category_id: 1,
+                        summary: 'نظام متعدد الفروع لإدارة الموردين، فواتير المشتريات والمبيعات، والقيود المحاسبية والتقارير الدورية.',
+                        description: 'تم بناء النظام لتغطية دورة العمل الكاملة من تسجيل الموردين وإصدار فواتير المشتريات إلى متابعة حركة المخزون وإخراج تقارير الأرباح والخسائر.\n\nيعتمد النظام على صلاحيات دقيقة للمستخدمين، وتدقيق تلقائي للأرصدة لمنع التضارب.',
+                        completed_at: '2026-09',
+                        is_featured: true,
+                        demo_url: 'https://example.com/demo-erp',
+                        repo_url: 'https://github.com/example/mini-erp',
+                        tech_ids: [1, 2, 3],
+                        accent: '#0f766e',
+                        gallery: [
+                            { caption: 'لوحة الملخص المالي وحركة المخزون', color: '#0f766e' },
+                            { caption: 'شاشة إصدار الفواتير والربط المحاسبي', color: '#115e59' },
+                        ],
+                    },
+                    {
+                        id: 2,
+                        title: 'منصة حجز المواعيد والعيادات',
+                        slug: 'clinic-booking-portal',
+                        category_id: 2,
+                        summary: 'بوابة إلكترونية لتنظيم جدول الأطباء وحجوزات المرضى مع تنبيهات فورية وتقارير يومية.',
+                        description: 'توفر المنصة تجربة حجز سريعة للمراجعين مع منع تعارض المواعيد وإدارة ملفات الزيارات داخل لوحة التحكم.',
+                        completed_at: '2026-05',
+                        is_featured: true,
+                        demo_url: 'https://example.com/demo-clinic',
+                        repo_url: '',
+                        tech_ids: [1, 2, 4],
+                        accent: '#0369a1',
+                        gallery: [
+                            { caption: 'جدول المواعيد اليومي', color: '#0369a1' },
+                        ],
+                    },
+                    {
+                        id: 3,
+                        title: 'بوابة تكامل الشحن والمدفوعات',
+                        slug: 'shipping-payments-api',
+                        category_id: 3,
+                        summary: 'خدمة API موحدة لربط المتاجر الإلكترونية بشركات الشحن وتتبع الشحنات عبر Webhooks.',
+                        description: 'طبقة تكامل مستقلة تدير مفاتيح الربط، التحقق من التوقيعات الرقمية، وإعادة المحاولة التلقائية عند انقطاع الخدمة.',
+                        completed_at: '2026-01',
+                        is_featured: false,
+                        demo_url: '',
+                        repo_url: 'https://github.com/example/shipping-api',
+                        tech_ids: [1, 3],
+                        accent: '#334155',
+                        gallery: [],
+                    },
+                ],
+                experiences: [
+                    { id: 1, role: 'مطور Laravel أول', company_name: 'شركة الحلول الرقمية', location: 'الرياض', start_date: '2024-03', end_date: '', is_current: true, description: 'قيادة تطوير الأنظمة الخلفية وتصميم قواعد البيانات ومراجعة الشيفرة البرمجية للفريق.' },
+                    { id: 2, role: 'مطور تطبيقات ويب', company_name: 'استوديو برمجة', location: 'عن بُعد', start_date: '2022-01', end_date: '2024-02', is_current: false, description: 'تطوير لوحات التحكم والمتاجر المخصصة وربط بوابات الدفع الإلكتروني.' },
+                ],
+                educations: [
+                    { id: 1, degree: 'بكالوريوس علوم الحاسوب', institution: 'جامعة الملك سعود', field_of_study: 'هندسة البرمجيات', start_date: '2018', end_date: '2022', grade: 'ممتاز' },
+                ],
+                certificates: [
+                    { id: 1, title: 'Laravel Certified Developer', issuer: 'Laravel', issue_date: '2025-04', credential_id: 'LRV-2025-8841', credential_url: 'https://example.com/cert' },
+                ],
+                socialLinks: [
+                    { id: 1, platform: 'GitHub', url: 'https://github.com', sort_order: 1 },
+                    { id: 2, platform: 'LinkedIn', url: 'https://linkedin.com', sort_order: 2 },
+                ],
+                messages: [
+                    { id: 1, name: 'سالم الحربي', email: 'salem@example.com', phone: '+966551234567', subject: 'استفسار حول تطوير نظام إداري', message: 'السلام عليكم، نرغب في مناقشة تطوير لوحة تحكم لإدارة الطلبات والمخزون لدينا.', status: 'new', date: '2026/12/19 14:20' },
+                    { id: 2, name: 'نورة القحطاني', email: 'noura@example.com', phone: '', subject: 'فرصة تعاون تقني', message: 'أعجبت بأعمالك السابقة ونود الترتيب لاجتماع تعريفي الأسبوع القادم.', status: 'read', date: '2026/12/17 10:05' },
+                ],
+            };
+
+            function clone(obj) {
+                return JSON.parse(JSON.stringify(obj));
+            }
+
+            const state = {
+                view: 'public', // 'public' | 'project' | 'admin'
+                adminTab: 'dashboard', // 'dashboard' | 'profile' | 'projects' | 'skills' | 'messages' | 'settings'
+                selectedProjectSlug: null,
+                selectedMessageId: null,
+                filterCategory: null,
+                filterTechnology: null,
+                emptyMode: false,
+                darkMode: false,
+                data: clone(sampleDataset),
+            };
+
+            function showToast(msg) {
+                const box = document.getElementById('toast-box');
+                box.textContent = msg;
+                box.classList.remove('hidden');
+                clearTimeout(window.__toastTimer);
+                window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+            }
+
+            function applyTheme() {
+                document.documentElement.style.setProperty('--color-primary', state.data.settings.primary_color);
+                if (state.darkMode) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            }
+
+            function esc(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function getActiveData() {
+                if (!state.emptyMode) return state.data;
+                return {
+                    ...state.data,
+                    profile: {
+                        name: 'مدير الموقع',
+                        email: 'admin@portfolio.local',
+                        job_title: '',
+                        bio: '',
+                        phone: '',
+                        location: '',
+                        is_available_for_hire: true,
+                        has_cv: false,
+                    },
+                    settings: {
+                        ...state.data.settings,
+                        services: [],
+                    },
+                    skills: [],
+                    projects: [],
+                    experiences: [],
+                    educations: [],
+                    certificates: [],
+                    socialLinks: [],
+                };
+            }
+
+            function updateTopStrip() {
+                const pubBtn = document.getElementById('btn-switch-public');
+                const admBtn = document.getElementById('btn-switch-admin');
+                const modeBtn = document.getElementById('btn-toggle-data-mode');
+
+                if (state.view === 'admin') {
+                    admBtn.className = 'px-3 py-1 rounded-lg font-semibold bg-primary text-white transition-colors';
+                    pubBtn.className = 'px-3 py-1 rounded-lg font-semibold bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition-colors';
+                } else {
+                    pubBtn.className = 'px-3 py-1 rounded-lg font-semibold bg-primary text-white transition-colors';
+                    admBtn.className = 'px-3 py-1 rounded-lg font-semibold bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition-colors';
+                }
+
+                modeBtn.textContent = state.emptyMode ? 'العودة لبيانات المعاينة' : 'معاينة الحالة الفارغة';
+            }
+
+            function renderPublicHeader(d) {
+                const s = d.settings;
+                return `
+                <header class="sticky top-0 z-30 border-b border-stone-200/80 dark:border-zinc-800/80 bg-stone-50/90 dark:bg-zinc-950/90 backdrop-blur">
+                    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div class="flex items-center justify-between h-16">
+                            <button type="button" data-action="go-home" class="flex items-center gap-2.5 text-lg font-bold tracking-tight text-stone-900 dark:text-white">
+                                <span class="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>
+                                <span>${esc(s.site_name)}</span>
+                            </button>
+
+                            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-stone-600 dark:text-zinc-300">
+                                ${s.show_about ? '<a href="#about" class="hover:text-primary transition-colors">نبذة عني</a>' : ''}
+                                ${s.show_services ? '<a href="#services" class="hover:text-primary transition-colors">الخدمات</a>' : ''}
+                                ${s.show_skills ? '<a href="#skills" class="hover:text-primary transition-colors">المهارات</a>' : ''}
+                                ${s.show_projects ? '<a href="#projects" class="hover:text-primary transition-colors">المشاريع</a>' : ''}
+                                ${s.show_timeline ? '<a href="#timeline" class="hover:text-primary transition-colors">الخبرات والتعليم</a>' : ''}
+                                ${s.show_contact ? '<a href="#contact" class="hover:text-primary transition-colors">تواصل معي</a>' : ''}
+                            </nav>
+
+                            <div class="flex items-center gap-2">
+                                <button type="button" data-action="toggle-theme" aria-label="تبديل المظهر" class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-stone-600 dark:text-zinc-300 hover:border-primary hover:text-primary transition-colors">
+                                    ${state.darkMode
+                                        ? '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg>'
+                                        : '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" /></svg>'
+                                    }
+                                </button>
+                                <button type="button" data-action="go-admin" class="inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-semibold bg-primary text-white hover:bg-primary-dark transition-colors">
+                                    لوحة التحكم
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </header>`;
+            }
+
+            function renderPublicHome() {
+                const d = getActiveData();
+                const s = d.settings;
+                const p = d.profile;
+
+                const filteredProjects = d.projects.filter(proj => {
+                    const cat = d.categories.find(c => c.id === proj.category_id);
+                    const matchCat = !state.filterCategory || (cat && cat.slug === state.filterCategory);
+                    const matchTech = !state.filterTechnology || proj.tech_ids.some(tid => {
+                        const t = d.technologies.find(x => x.id === tid);
+                        return t && t.slug === state.filterTechnology;
+                    });
+                    return matchCat && matchTech;
+                });
+
+                let html = renderPublicHeader(d) + '<main>';
+
+                if (s.show_hero) {
+                    html += `
+                    <section class="py-14 sm:py-20 border-b border-stone-200/80 dark:border-zinc-800/80">
+                        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                                <div class="lg:col-span-8 space-y-5">
+                                    ${p.is_available_for_hire
+                                        ? '<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>متاح للعمل والمشاريع الجديدة</span></div>'
+                                        : '<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium bg-stone-100 dark:bg-zinc-900 text-stone-600 dark:text-zinc-400 border border-stone-200 dark:border-zinc-800"><span class="w-2 h-2 rounded-full bg-stone-400"></span><span>غير متاح حالياً لمشاريع جديدة</span></div>'
+                                    }
+                                    <div class="space-y-2">
+                                        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 dark:text-white leading-tight">${esc(p.name)}</h1>
+                                        ${p.job_title ? `<p class="text-xl sm:text-2xl font-semibold text-primary">${esc(p.job_title)}</p>` : ''}
+                                    </div>
+                                    <p class="text-base sm:text-lg text-stone-600 dark:text-zinc-300 leading-relaxed max-w-2xl">
+                                        ${p.bio ? esc(p.bio) : 'لم يتم إضافة النبذة التعريفية بعد. يمكنك تحديث ملفك الشخصي ورفع سيرتك الذاتية من لوحة التحكم.'}
+                                    </p>
+                                    <div class="flex flex-wrap items-center gap-3 pt-2">
+                                        ${s.show_contact ? '<a href="#contact" class="inline-flex items-center justify-center px-6 py-3 rounded-xl text-sm font-semibold bg-primary hover:bg-primary-dark text-white transition-colors">تواصل معي</a>' : ''}
+                                        ${p.has_cv ? '<button type="button" data-action="download-cv" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-800 dark:text-zinc-100 hover:border-primary hover:text-primary transition-colors">تحميل السيرة الذاتية</button>' : ''}
+                                        ${s.show_projects ? '<a href="#projects" class="inline-flex items-center px-5 py-3 rounded-xl text-sm font-medium text-stone-600 dark:text-zinc-300 hover:text-primary transition-colors">استعراض الأعمال</a>' : ''}
+                                    </div>
+                                </div>
+                                <div class="lg:col-span-4 flex justify-center lg:justify-end">
+                                    <div class="w-52 h-52 sm:w-60 sm:h-60 rounded-3xl bg-primary-soft border border-stone-200 dark:border-zinc-800 flex flex-col items-center justify-center text-primary">
+                                        <span class="text-6xl font-extrabold">${esc(p.name.slice(0, 1))}</span>
+                                        <span class="text-xs font-medium text-stone-500 dark:text-zinc-400 mt-3">الصورة الشخصية</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>`;
+                }
+
+                if (s.show_about) {
+                    html += `
+                    <section id="about" class="py-14 sm:py-16">
+                        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <h2 class="text-2xl sm:text-3xl font-bold text-stone-900 dark:text-white mb-8">نبذة عني</h2>
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                                <div class="lg:col-span-8 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6 sm:p-8">
+                                    <p class="text-stone-700 dark:text-zinc-300 leading-loose text-base">
+                                        ${p.bio ? esc(p.bio) : 'لا توجد نبذة شخصية مضافة حالياً. أضف نبذتك من قسم الملف الشخصي في لوحة التحكم.'}
+                                    </p>
+                                </div>
+                                <div class="lg:col-span-4 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6 space-y-4">
+                                    <h3 class="text-base font-bold pb-3 border-b border-stone-100 dark:border-zinc-800">معلومات التواصل</h3>
+                                    <dl class="space-y-3 text-sm">
+                                        ${p.location ? `<div class="flex justify-between gap-2"><dt class="text-stone-500 dark:text-zinc-400">الموقع</dt><dd class="font-medium text-left">${esc(p.location)}</dd></div>` : ''}
+                                        ${p.phone ? `<div class="flex justify-between gap-2"><dt class="text-stone-500 dark:text-zinc-400">الهاتف</dt><dd class="font-medium" dir="ltr">${esc(p.phone)}</dd></div>` : ''}
+                                        <div class="flex justify-between gap-2"><dt class="text-stone-500 dark:text-zinc-400">البريد</dt><dd class="font-medium truncate" dir="ltr">${esc(s.contact_email || p.email)}</dd></div>
+                                        <div class="flex justify-between gap-2"><dt class="text-stone-500 dark:text-zinc-400">الحالة</dt><dd class="font-medium ${p.is_available_for_hire ? 'text-emerald-600 dark:text-emerald-400' : 'text-stone-500'}">${p.is_available_for_hire ? 'متاح للعمل' : 'غير متاح حالياً'}</dd></div>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    </section>`;
+                }
+
+                if (s.show_services) {
+                    html += `
+                    <section id="services" class="py-14 sm:py-16 border-t border-stone-200/80 dark:border-zinc-800/80">
+                        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div class="mb-8">
+                                <h2 class="text-2xl sm:text-3xl font-bold">الخدمات</h2>
+                                <p class="text-sm text-stone-500 dark:text-zinc-400 mt-1">المجالات التي أقدم فيها الحلول والخدمات التقنية.</p>
+                            </div>
+                            ${s.services.length > 0 ? `
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    ${s.services.map((srv, idx) => `
+                                        <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6 hover:border-primary/60 transition-colors">
+                                            <div class="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center text-sm font-bold mb-4">0${idx + 1}</div>
+                                            <h3 class="text-lg font-bold mb-2">${esc(srv.title)}</h3>
+                                            <p class="text-sm text-stone-600 dark:text-zinc-400 leading-relaxed">${esc(srv.description)}</p>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : `
+                                <div class="bg-white dark:bg-zinc-900 border border-dashed border-stone-300 dark:border-zinc-700 rounded-2xl p-8 text-center text-sm text-stone-500 dark:text-zinc-400">
+                                    لم تتم إضافة خدمات بعد. يمكنك إضافتها أو إخفاء هذا القسم من إعدادات الموقع.
+                                </div>
+                            `}
+                        </div>
+                    </section>`;
+                }
+
+                if (s.show_skills) {
+                    html += `
+                    <section id="skills" class="py-14 sm:py-16 border-t border-stone-200/80 dark:border-zinc-800/80">
+                        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div class="mb-8">
+                                <h2 class="text-2xl sm:text-3xl font-bold">المهارات</h2>
+                                <p class="text-sm text-stone-500 dark:text-zinc-400 mt-1">المهارات التقنية ومستوى الإتقان في كل منها.</p>
+                            </div>
+                            ${d.skills.length > 0 ? `
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    ${d.skills.map(sk => `
+                                        <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5">
+                                            <div class="flex items-center justify-between gap-3 mb-2.5">
+                                                <div class="flex items-center gap-2">
+                                                    ${sk.icon ? `<span class="text-xs font-mono px-2 py-0.5 rounded bg-primary-soft text-primary">${esc(sk.icon)}</span>` : ''}
+                                                    <span class="font-semibold">${esc(sk.name)}</span>
+                                                </div>
+                                                <span class="text-xs font-bold text-stone-600 dark:text-zinc-400">${sk.proficiency}%</span>
+                                            </div>
+                                            <div class="w-full h-2 rounded-full bg-stone-100 dark:bg-zinc-800 overflow-hidden">
+                                                <div class="h-full rounded-full bg-primary" style="width:${sk.proficiency}%"></div>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : `
+                                <div class="bg-white dark:bg-zinc-900 border border-dashed border-stone-300 dark:border-zinc-700 rounded-2xl p-8 text-center text-sm text-stone-500 dark:text-zinc-400">
+                                    لا توجد مهارات مضافة بعد. أضف مهاراتك من لوحة التحكم لتظهر هنا.
+                                </div>
+                            `}
+                        </div>
+                    </section>`;
+                }
+
+                if (s.show_projects) {
+                    html += `
+                    <section id="projects" class="py-14 sm:py-16 border-t border-stone-200/80 dark:border-zinc-800/80">
+                        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+                                <div>
+                                    <h2 class="text-2xl sm:text-3xl font-bold">المشاريع والأعمال</h2>
+                                    <p class="text-sm text-stone-500 dark:text-zinc-400 mt-1">اضغط على أي مشروع لعرض صفحته التفصيلية ومعرض الصور.</p>
+                                </div>
+                                ${(state.filterCategory || state.filterTechnology) ? '<button type="button" data-action="clear-filters" class="text-xs font-semibold text-primary hover:underline">إعادة ضبط التصفية</button>' : ''}
+                            </div>
+
+                            ${!state.emptyMode ? `
+                                <div class="space-y-3 mb-8">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" data-action="filter-cat" data-slug="" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${!state.filterCategory ? 'bg-primary text-white border-primary' : 'bg-white dark:bg-zinc-900 border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300'}">الكل</button>
+                                        ${d.categories.map(c => `
+                                            <button type="button" data-action="filter-cat" data-slug="${esc(c.slug)}" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${state.filterCategory === c.slug ? 'bg-primary text-white border-primary' : 'bg-white dark:bg-zinc-900 border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300'}">${esc(c.name)}</button>
+                                        `).join('')}
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-xs text-stone-500 dark:text-zinc-400">التقنيات:</span>
+                                        ${d.technologies.map(t => `
+                                            <button type="button" data-action="filter-tech" data-slug="${esc(t.slug)}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${state.filterTechnology === t.slug ? 'bg-stone-900 dark:bg-white text-white dark:text-zinc-950 border-stone-900' : 'bg-white dark:bg-zinc-900 border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300'}">
+                                                <span class="w-2 h-2 rounded-full" style="background-color:${esc(t.color)}"></span>
+                                                <span>${esc(t.name)}</span>
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+
+                            ${filteredProjects.length > 0 ? `
+                                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    ${filteredProjects.map(proj => {
+                                        const cat = d.categories.find(c => c.id === proj.category_id);
+                                        const techs = proj.tech_ids.map(id => d.technologies.find(t => t.id === id)).filter(Boolean);
+                                        return `
+                                        <article class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl overflow-hidden flex flex-col hover:border-primary/60 transition-colors">
+                                            <button type="button" data-action="open-project" data-slug="${esc(proj.slug)}" class="block w-full aspect-[16/10] relative text-right overflow-hidden" style="background-color:${esc(proj.accent)}18">
+                                                <div class="w-full h-full flex flex-col items-center justify-center p-4 text-center">
+                                                    <span class="text-xs font-semibold px-3 py-1 rounded-full bg-white/90 dark:bg-zinc-900/90 text-stone-800 dark:text-zinc-100 border border-stone-200 dark:border-zinc-700">${esc(cat ? cat.name : 'مشروع')}</span>
+                                                    <span class="text-xs text-stone-500 dark:text-zinc-400 mt-2">اضغط لعرض التفاصيل</span>
+                                                </div>
+                                                ${proj.is_featured ? '<span class="absolute top-3 right-3 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-stone-900/80 text-white">مميز</span>' : ''}
+                                            </button>
+                                            <div class="p-5 flex-1 flex flex-col">
+                                                <div class="flex items-center justify-between text-xs text-stone-500 dark:text-zinc-400 mb-2">
+                                                    <span>${esc(cat ? cat.name : '')}</span>
+                                                    <span>${esc(proj.completed_at)}</span>
+                                                </div>
+                                                <h3 class="text-lg font-bold mb-2">
+                                                    <button type="button" data-action="open-project" data-slug="${esc(proj.slug)}" class="text-right hover:text-primary transition-colors">${esc(proj.title)}</button>
+                                                </h3>
+                                                <p class="text-sm text-stone-600 dark:text-zinc-400 leading-relaxed mb-4">${esc(proj.summary)}</p>
+                                                <div class="flex flex-wrap gap-1.5 mt-auto pt-3 border-t border-stone-100 dark:border-zinc-800">
+                                                    ${techs.map(t => `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-stone-100 dark:bg-zinc-800 text-stone-700 dark:text-zinc-300"><span class="w-1.5 h-1.5 rounded-full" style="background-color:${esc(t.color)}"></span>${esc(t.name)}</span>`).join('')}
+                                                </div>
+                                            </div>
+                                        </article>`;
+                                    }).join('')}
+                                </div>
+                            ` : `
+                                <div class="bg-white dark:bg-zinc-900 border border-dashed border-stone-300 dark:border-zinc-700 rounded-2xl p-10 text-center text-sm text-stone-500 dark:text-zinc-400">
+                                    ${(state.filterCategory || state.filterTechnology) ? 'لا توجد مشاريع مطابقة لخيارات التصفية الحالية.' : 'لم تتم إضافة مشاريع بعد. أضف مشاريعك من لوحة التحكم لعرضها هنا.'}
+                                </div>
+                            `}
+                        </div>
+                    </section>`;
+                }
+
+                if (s.show_timeline) {
+                    html += `
+                    <section id="timeline" class="py-14 sm:py-16 border-t border-stone-200/80 dark:border-zinc-800/80">
+                        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div class="mb-8">
+                                <h2 class="text-2xl sm:text-3xl font-bold">الخبرات والتعليم والشهادات</h2>
+                                <p class="text-sm text-stone-500 dark:text-zinc-400 mt-1">المسار المهني والأكاديمي والشهادات المعتمدة.</p>
+                            </div>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                                <div>
+                                    <h3 class="text-lg font-bold mb-5">الخبرات العملية</h3>
+                                    ${d.experiences.length > 0 ? `
+                                        <div class="relative border-r-2 border-stone-200 dark:border-zinc-800 pr-6 space-y-5">
+                                            ${d.experiences.map(exp => `
+                                                <div class="relative bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5">
+                                                    <span class="absolute -right-[31px] top-6 w-3 h-3 rounded-full bg-primary ring-4 ring-stone-50 dark:ring-zinc-950"></span>
+                                                    <div class="flex flex-wrap justify-between gap-2 mb-1">
+                                                        <h4 class="font-bold">${esc(exp.role)}</h4>
+                                                        <span class="text-xs text-stone-500">${esc(exp.start_date)} - ${exp.is_current ? 'حتى الآن' : esc(exp.end_date)}</span>
+                                                    </div>
+                                                    <div class="text-sm font-medium text-primary mb-2">${esc(exp.company_name)} ${exp.location ? `<span class="text-stone-400 font-normal">· ${esc(exp.location)}</span>` : ''}</div>
+                                                    <p class="text-sm text-stone-600 dark:text-zinc-400 leading-relaxed">${esc(exp.description)}</p>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                    ` : '<div class="bg-white dark:bg-zinc-900 border border-dashed border-stone-300 dark:border-zinc-700 rounded-2xl p-6 text-sm text-stone-500">لا توجد خبرات عملية مضافة بعد.</div>'}
+                                </div>
+                                <div class="space-y-8">
+                                    <div>
+                                        <h3 class="text-lg font-bold mb-5">التعليم</h3>
+                                        ${d.educations.length > 0 ? `
+                                            <div class="space-y-4">
+                                                ${d.educations.map(edu => `
+                                                    <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5">
+                                                        <div class="flex justify-between gap-2 mb-1">
+                                                            <h4 class="font-bold">${esc(edu.degree)}</h4>
+                                                            <span class="text-xs text-stone-500">${esc(edu.start_date)} - ${esc(edu.end_date || 'مستمر')}</span>
+                                                        </div>
+                                                        <div class="text-sm font-medium text-primary">${esc(edu.institution)}</div>
+                                                        <div class="text-xs text-stone-500 mt-1.5">التخصص: ${esc(edu.field_of_study)} · التقدير: ${esc(edu.grade)}</div>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        ` : '<div class="bg-white dark:bg-zinc-900 border border-dashed border-stone-300 dark:border-zinc-700 rounded-2xl p-6 text-sm text-stone-500">لا توجد مؤهلات علمية مضافة بعد.</div>'}
+                                    </div>
+                                    <div>
+                                        <h3 class="text-lg font-bold mb-5">الشهادات المهنية</h3>
+                                        ${d.certificates.length > 0 ? `
+                                            <div class="space-y-3">
+                                                ${d.certificates.map(cert => `
+                                                    <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5 flex items-center justify-between gap-3">
+                                                        <div>
+                                                            <h4 class="font-bold text-sm">${esc(cert.title)}</h4>
+                                                            <p class="text-xs text-stone-500 mt-1">${esc(cert.issuer)} · ${esc(cert.issue_date)} · ${esc(cert.credential_id)}</p>
+                                                        </div>
+                                                        <span class="text-xs font-semibold text-primary">معتمدة</span>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        ` : '<div class="bg-white dark:bg-zinc-900 border border-dashed border-stone-300 dark:border-zinc-700 rounded-2xl p-6 text-sm text-stone-500">لا توجد شهادات مضافة بعد.</div>'}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>`;
+                }
+
+                if (s.show_contact) {
+                    html += `
+                    <section id="contact" class="py-14 sm:py-16 border-t border-stone-200/80 dark:border-zinc-800/80">
+                        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                                <div class="lg:col-span-5 space-y-3">
+                                    <h2 class="text-2xl sm:text-3xl font-bold">تواصل معي</h2>
+                                    <p class="text-sm text-stone-600 dark:text-zinc-400 leading-relaxed">جرب إرسال رسالة هنا، وستظهر فوراً في صندوق الرسائل داخل لوحة التحكم.</p>
+                                </div>
+                                <div class="lg:col-span-7 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6">
+                                    <form id="public-contact-form" class="space-y-4">
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <div>
+                                                <label class="block text-xs font-medium mb-1">الاسم الكامل</label>
+                                                <input type="text" name="name" required class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm">
+                                            </div>
+                                            <div>
+                                                <label class="block text-xs font-medium mb-1">البريد الإلكتروني</label>
+                                                <input type="email" name="email" required class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm">
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium mb-1">الموضوع</label>
+                                            <input type="text" name="subject" required class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium mb-1">الرسالة</label>
+                                            <textarea name="message" rows="4" required class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm"></textarea>
+                                        </div>
+                                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-dark text-white text-sm font-semibold">إرسال الرسالة</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </section>`;
+                }
+
+                html += `</main>
+                <footer class="border-t border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 mt-12">
+                    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div class="text-sm text-stone-500 dark:text-zinc-400">&copy; 2026 ${esc(s.site_name)}. ${esc(s.footer_text)}</div>
+                        <div class="flex items-center gap-2">
+                            ${d.socialLinks.map(l => `<span class="px-3 py-1 rounded-lg text-xs font-medium border border-stone-200 dark:border-zinc-800 text-stone-600 dark:text-zinc-300">${esc(l.platform)}</span>`).join('')}
+                        </div>
+                    </div>
+                </footer>`;
+
+                return html;
+            }
+
+            function renderProjectDetail() {
+                const d = getActiveData();
+                const proj = d.projects.find(p => p.slug === state.selectedProjectSlug);
+                if (!proj) {
+                    state.view = 'public';
+                    return renderPublicHome();
+                }
+                const cat = d.categories.find(c => c.id === proj.category_id);
+                const techs = proj.tech_ids.map(id => d.technologies.find(t => t.id === id)).filter(Boolean);
+
+                return renderPublicHeader(d) + `
+                <article class="py-12 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="mb-6 flex items-center gap-2 text-xs text-stone-500">
+                        <button type="button" data-action="go-home" class="hover:text-primary">الرئيسية</button>
+                        <span>/</span>
+                        <span>المشاريع</span>
+                        <span>/</span>
+                        <span class="text-stone-900 dark:text-white font-semibold">${esc(proj.title)}</span>
+                    </div>
+
+                    <header class="mb-8 space-y-4">
+                        <div class="flex items-center gap-3 text-xs">
+                            <span class="px-3 py-1 rounded-full font-semibold bg-primary-soft text-primary">${esc(cat ? cat.name : '')}</span>
+                            <span class="text-stone-500">تاريخ الإنجاز: ${esc(proj.completed_at)}</span>
+                        </div>
+                        <h1 class="text-3xl sm:text-4xl font-extrabold">${esc(proj.title)}</h1>
+                        <p class="text-base text-stone-600 dark:text-zinc-300 leading-relaxed">${esc(proj.summary)}</p>
+                        <div class="flex flex-wrap gap-3 pt-1">
+                            <button type="button" data-action="go-home" class="px-4 py-2 rounded-xl border border-stone-300 dark:border-zinc-700 text-xs font-semibold">العودة للمشاريع</button>
+                            ${proj.demo_url ? '<button type="button" data-action="external-demo" class="px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold">معاينة المشروع</button>' : ''}
+                            ${proj.repo_url ? '<button type="button" data-action="external-repo" class="px-4 py-2 rounded-xl border border-stone-300 dark:border-zinc-700 text-xs font-semibold">مستودع الشيفرة</button>' : ''}
+                        </div>
+                    </header>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                        <div class="lg:col-span-8 space-y-6">
+                            <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6">
+                                <h2 class="text-lg font-bold mb-3">تفاصيل المشروع</h2>
+                                <p class="text-stone-700 dark:text-zinc-300 leading-loose whitespace-pre-line text-sm sm:text-base">${esc(proj.description)}</p>
+                            </div>
+                            ${proj.gallery.length > 0 ? `
+                                <div>
+                                    <h2 class="text-lg font-bold mb-4">معرض الصور</h2>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        ${proj.gallery.map((g, i) => `
+                                            <button type="button" data-action="open-lightbox" data-caption="${esc(g.caption)}" data-color="${esc(g.color)}" class="text-right bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl overflow-hidden hover:border-primary transition-colors">
+                                                <div class="h-40 flex items-center justify-center text-white text-xs font-semibold" style="background-color:${esc(g.color)}">لقطة شاشة #${i + 1}</div>
+                                                <div class="p-3 text-xs text-stone-600 dark:text-zinc-400">${esc(g.caption)}</div>
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+                        <aside class="lg:col-span-4 space-y-5">
+                            <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6">
+                                <h2 class="text-base font-bold mb-3">التقنيات المستخدمة</h2>
+                                <div class="flex flex-wrap gap-2">
+                                    ${techs.map(t => `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-zinc-800"><span class="w-2 h-2 rounded-full" style="background-color:${esc(t.color)}"></span>${esc(t.name)}</span>`).join('')}
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+                </article>`;
+            }
+
+            function renderAdmin() {
+                const unreadCount = state.data.messages.filter(m => m.status === 'new').length;
+                const tabs = [
+                    { id: 'dashboard', label: 'نظرة عامة' },
+                    { id: 'profile', label: 'الملف الشخصي' },
+                    { id: 'projects', label: 'المشاريع' },
+                    { id: 'skills', label: 'المهارات' },
+                    { id: 'messages', label: 'الرسائل', badge: unreadCount },
+                    { id: 'settings', label: 'إعدادات الموقع' },
+                ];
+
+                let body = '';
+                if (state.adminTab === 'dashboard') {
+                    body = `
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5">
+                            <div class="text-xs text-stone-500">المشاريع</div>
+                            <div class="text-3xl font-bold mt-2">${state.data.projects.length}</div>
+                        </div>
+                        <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5">
+                            <div class="text-xs text-stone-500">المهارات</div>
+                            <div class="text-3xl font-bold mt-2">${state.data.skills.length}</div>
+                        </div>
+                        <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5">
+                            <div class="text-xs text-stone-500">رسائل غير مقروءة</div>
+                            <div class="text-3xl font-bold mt-2 ${unreadCount > 0 ? 'text-red-600' : ''}">${unreadCount}</div>
+                        </div>
+                        <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5">
+                            <div class="text-xs text-stone-500">الخبرات والشهادات</div>
+                            <div class="text-3xl font-bold mt-2">${state.data.experiences.length + state.data.certificates.length}</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6">
+                            <h3 class="font-bold mb-4">أحدث المشاريع</h3>
+                            <div class="divide-y divide-stone-100 dark:divide-zinc-800">
+                                ${state.data.projects.map(p => `<div class="py-3 flex justify-between text-sm"><span class="font-semibold">${esc(p.title)}</span><span class="text-xs text-stone-400">${esc(p.completed_at)}</span></div>`).join('')}
+                            </div>
+                        </div>
+                        <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6">
+                            <h3 class="font-bold mb-4">أحدث الرسائل</h3>
+                            <div class="divide-y divide-stone-100 dark:divide-zinc-800">
+                                ${state.data.messages.map(m => `
+                                    <button type="button" data-action="open-msg" data-id="${m.id}" class="w-full text-right py-3 flex items-center justify-between gap-2 hover:opacity-80">
+                                        <div>
+                                            <div class="text-sm font-semibold">${esc(m.subject)}</div>
+                                            <div class="text-xs text-stone-500">${esc(m.name)}</div>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${m.status === 'new' ? 'bg-red-100 text-red-700' : (m.status === 'replied' ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-600')}">${m.status === 'new' ? 'جديدة' : (m.status === 'replied' ? 'تم الرد' : 'مقروءة')}</span>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>`;
+                } else if (state.adminTab === 'profile') {
+                    const p = state.data.profile;
+                    body = `
+                    <form id="admin-profile-form" class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6 space-y-4 max-w-2xl">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium mb-1">الاسم الكامل</label>
+                                <input type="text" name="name" value="${esc(p.name)}" required class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium mb-1">المسمى الوظيفي</label>
+                                <input type="text" name="job_title" value="${esc(p.job_title)}" class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium mb-1">الموقع</label>
+                                <input type="text" name="location" value="${esc(p.location)}" class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm">
+                            </div>
+                            <div class="flex items-center pt-5">
+                                <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+                                    <input type="checkbox" name="is_available_for_hire" ${p.is_available_for_hire ? 'checked' : ''}>
+                                    <span>متاح حالياً للعمل</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium mb-1">النبذة التعريفية</label>
+                            <textarea name="bio" rows="4" class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm">${esc(p.bio)}</textarea>
+                        </div>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold">حفظ التغييرات</button>
+                    </form>`;
+                } else if (state.adminTab === 'projects') {
+                    body = `
+                    <form id="admin-add-project-form" class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div class="sm:col-span-4">
+                            <label class="block text-xs font-medium mb-1">عنوان المشروع الجديد</label>
+                            <input type="text" name="title" required placeholder="مثال: متجر إلكتروني" class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label class="block text-xs font-medium mb-1">التصنيف</label>
+                            <select name="category_id" class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm">
+                                ${state.data.categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label class="block text-xs font-medium mb-1">ملخص قصير</label>
+                            <input type="text" name="summary" required placeholder="وصف مختصر..." class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="submit" class="w-full py-2 px-3 rounded-xl bg-primary text-white text-xs font-semibold">إضافة مشروع</button>
+                        </div>
+                    </form>
+                    <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
+                        <table class="w-full text-sm text-right">
+                            <thead class="bg-stone-50 dark:bg-zinc-800/60 text-xs text-stone-500">
+                                <tr><th class="px-5 py-3">المشروع</th><th class="px-5 py-3">التصنيف</th><th class="px-5 py-3 w-28">إجراء</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-stone-100 dark:divide-zinc-800">
+                                ${state.data.projects.map(p => {
+                                    const cat = state.data.categories.find(c => c.id === p.category_id);
+                                    return `<tr><td class="px-5 py-3 font-semibold">${esc(p.title)}</td><td class="px-5 py-3 text-xs text-stone-500">${esc(cat ? cat.name : '')}</td><td class="px-5 py-3"><button type="button" data-action="del-project" data-id="${p.id}" class="text-xs font-semibold text-red-600 hover:underline">حذف</button></td></tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>`;
+                } else if (state.adminTab === 'skills') {
+                    body = `
+                    <form id="admin-add-skill-form" class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div class="sm:col-span-6">
+                            <label class="block text-xs font-medium mb-1">اسم المهارة</label>
+                            <input type="text" name="name" required placeholder="مثال: Vue.js" class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-4">
+                            <label class="block text-xs font-medium mb-1">نسبة الإتقان (%)</label>
+                            <input type="number" name="proficiency" min="0" max="100" value="85" required class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="submit" class="w-full py-2 px-3 rounded-xl bg-primary text-white text-xs font-semibold">إضافة</button>
+                        </div>
+                    </form>
+                    <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
+                        <table class="w-full text-sm text-right">
+                            <thead class="bg-stone-50 dark:bg-zinc-800/60 text-xs text-stone-500">
+                                <tr><th class="px-5 py-3">المهارة</th><th class="px-5 py-3">الإتقان</th><th class="px-5 py-3 w-24">إجراء</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-stone-100 dark:divide-zinc-800">
+                                ${state.data.skills.map(sk => `<tr><td class="px-5 py-3 font-semibold">${esc(sk.name)}</td><td class="px-5 py-3">${sk.proficiency}%</td><td class="px-5 py-3"><button type="button" data-action="del-skill" data-id="${sk.id}" class="text-xs font-semibold text-red-600 hover:underline">حذف</button></td></tr>`).join('')}
+                            </tbody>
+                        </table>
+                    </div>`;
+                } else if (state.adminTab === 'messages') {
+                    body = `
+                    <div class="space-y-4">
+                        ${state.data.messages.length === 0 ? '<div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-8 text-center text-sm text-stone-500">لا توجد رسائل واردة.</div>' : state.data.messages.map(m => `
+                            <div class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-5 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <div class="font-bold text-sm">${esc(m.subject)}</div>
+                                        <div class="text-xs text-stone-500">${esc(m.name)} · <span dir="ltr">${esc(m.email)}</span> · ${esc(m.date)}</div>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" data-action="mark-replied" data-id="${m.id}" class="px-3 py-1 rounded-lg text-xs font-semibold border border-stone-300 dark:border-zinc-700 hover:border-primary">${m.status === 'replied' ? 'تم الرد' : 'تحديد كـ تم الرد'}</button>
+                                        <button type="button" data-action="del-msg" data-id="${m.id}" class="px-3 py-1 rounded-lg text-xs font-semibold text-red-600 border border-red-200 dark:border-red-900">حذف</button>
+                                    </div>
+                                </div>
+                                <p class="text-sm text-stone-700 dark:text-zinc-300 leading-relaxed">${esc(m.message)}</p>
+                            </div>
+                        `).join('')}
+                    </div>`;
+                } else if (state.adminTab === 'settings') {
+                    const s = state.data.settings;
+                    const toggles = [
+                        ['show_hero', 'القسم الرئيسي (Hero)'],
+                        ['show_about', 'نبذة عني'],
+                        ['show_services', 'الخدمات'],
+                        ['show_skills', 'المهارات'],
+                        ['show_projects', 'المشاريع'],
+                        ['show_timeline', 'الخبرات والتعليم'],
+                        ['show_contact', 'نموذج التواصل'],
+                    ];
+                    body = `
+                    <form id="admin-settings-form" class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-2xl p-6 space-y-6 max-w-3xl">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium mb-1">اسم الموقع</label>
+                                <input type="text" name="site_name" value="${esc(s.site_name)}" required class="w-full rounded-xl border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3.5 py-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium mb-1">اللون الرئيسي للواجهة</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="color" name="primary_color" value="${esc(s.primary_color)}" class="h-10 w-16 rounded-lg border border-stone-300 cursor-pointer">
+                                    <span class="text-xs font-mono" dir="ltr">${esc(s.primary_color)}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium mb-2">التحكم في ظهور الأقسام</label>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                ${toggles.map(([k, lbl]) => `
+                                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-stone-200 dark:border-zinc-800 text-xs cursor-pointer">
+                                        <input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''}>
+                                        <span>${lbl}</span>
+                                    </label>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold">حفظ الإعدادات وتطبيقها فوراً</button>
+                    </form>`;
+                }
+
+                return `
+                <div class="min-h-[calc(100vh-44px)] flex flex-col lg:flex-row">
+                    <aside class="w-full lg:w-60 shrink-0 bg-white dark:bg-zinc-900 border-b lg:border-b-0 lg:border-l border-stone-200 dark:border-zinc-800 p-4 space-y-1">
+                        <div class="flex items-center justify-between pb-3 mb-2 border-b border-stone-200 dark:border-zinc-800">
+                            <span class="font-bold text-sm">لوحة التحكم</span>
+                            <button type="button" data-action="go-home" class="text-xs text-primary font-semibold hover:underline">عرض الموقع</button>
+                        </div>
+                        ${tabs.map(t => `
+                            <button type="button" data-action="admin-tab" data-tab="${t.id}" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${state.adminTab === t.id ? 'bg-primary text-white' : 'text-stone-700 dark:text-zinc-300 hover:bg-stone-100 dark:hover:bg-zinc-800'}">
+                                <span>${t.label}</span>
+                                ${t.badge ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${state.adminTab === t.id ? 'bg-white/20 text-white' : 'bg-red-100 text-red-700'}">${t.badge}</span>` : ''}
+                            </button>
+                        `).join('')}
+                    </aside>
+                    <main class="flex-1 p-6 max-w-5xl w-full mx-auto space-y-6">
+                        ${body}
+                    </main>
+                </div>`;
+            }
+
+            function render() {
+                applyTheme();
+                updateTopStrip();
+                const root = document.getElementById('app-root');
+                if (state.view === 'public') {
+                    root.innerHTML = renderPublicHome();
+                } else if (state.view === 'project') {
+                    root.innerHTML = renderProjectDetail();
+                } else {
+                    root.innerHTML = renderAdmin();
+                }
+                bindDynamicForms();
+            }
+
+            function bindDynamicForms() {
+                const contactForm = document.getElementById('public-contact-form');
+                if (contactForm) {
+                    contactForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        const fd = new FormData(contactForm);
+                        state.data.messages.unshift({
+                            id: Date.now(),
+                            name: fd.get('name'),
+                            email: fd.get('email'),
+                            phone: '',
+                            subject: fd.get('subject'),
+                            message: fd.get('message'),
+                            status: 'new',
+                            date: 'الآن',
+                        });
+                        contactForm.reset();
+                        showToast('تم استلام رسالتك وإضافتها إلى صندوق الرسائل في لوحة التحكم.');
+                    });
+                }
+
+                const profileForm = document.getElementById('admin-profile-form');
+                if (profileForm) {
+                    profileForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        const fd = new FormData(profileForm);
+                        state.data.profile.name = fd.get('name');
+                        state.data.profile.job_title = fd.get('job_title');
+                        state.data.profile.location = fd.get('location');
+                        state.data.profile.bio = fd.get('bio');
+                        state.data.profile.is_available_for_hire = profileForm.querySelector('[name="is_available_for_hire"]').checked;
+                        state.emptyMode = false;
+                        showToast('تم تحديث بيانات الملف الشخصي.');
+                        render();
+                    });
+                }
+
+                const projForm = document.getElementById('admin-add-project-form');
+                if (projForm) {
+                    projForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        const fd = new FormData(projForm);
+                        state.data.projects.unshift({
+                            id: Date.now(),
+                            title: fd.get('title'),
+                            slug: 'project-' + Date.now(),
+                            category_id: Number(fd.get('category_id')),
+                            summary: fd.get('summary'),
+                            description: fd.get('summary'),
+                            completed_at: '2026-12',
+                            is_featured: false,
+                            demo_url: '',
+                            repo_url: '',
+                            tech_ids: [1, 2],
+                            accent: state.data.settings.primary_color,
+                            gallery: [],
+                        });
+                        state.emptyMode = false;
+                        showToast('تمت إضافة المشروع بنجاح.');
+                        render();
+                    });
+                }
+
+                const skillForm = document.getElementById('admin-add-skill-form');
+                if (skillForm) {
+                    skillForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        const fd = new FormData(skillForm);
+                        state.data.skills.push({
+                            id: Date.now(),
+                            name: fd.get('name'),
+                            icon: '',
+                            proficiency: Math.min(100, Math.max(0, Number(fd.get('proficiency')))),
+                        });
+                        state.emptyMode = false;
+                        showToast('تمت إضافة المهارة بنجاح.');
+                        render();
+                    });
+                }
+
+                const settingsForm = document.getElementById('admin-settings-form');
+                if (settingsForm) {
+                    settingsForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        const fd = new FormData(settingsForm);
+                        state.data.settings.site_name = fd.get('site_name');
+                        state.data.settings.primary_color = fd.get('primary_color');
+                        ['show_hero', 'show_about', 'show_services', 'show_skills', 'show_projects', 'show_timeline', 'show_contact'].forEach(k => {
+                            state.data.settings[k] = settingsForm.querySelector(`[name="${k}"]`).checked;
+                        });
+                        showToast('تم حفظ الإعدادات وتطبيق اللون والأقسام على الموقع.');
+                        render();
+                    });
+                }
+            }
+
+            document.getElementById('btn-switch-public').addEventListener('click', () => {
+                state.view = 'public';
+                render();
+            });
+
+            document.getElementById('btn-switch-admin').addEventListener('click', () => {
+                state.view = 'admin';
+                render();
+            });
+
+            document.getElementById('btn-toggle-data-mode').addEventListener('click', () => {
+                state.emptyMode = !state.emptyMode;
+                state.filterCategory = null;
+                state.filterTechnology = null;
+                if (state.view === 'project') state.view = 'public';
+                render();
+            });
+
+            document.getElementById('app-root').addEventListener('click', function (e) {
+                const el = e.target.closest('[data-action]');
+                if (!el) return;
+                const action = el.dataset.action;
+
+                if (action === 'go-home') {
+                    state.view = 'public';
+                    render();
+                } else if (action === 'go-admin') {
+                    state.view = 'admin';
+                    render();
+                } else if (action === 'toggle-theme') {
+                    state.darkMode = !state.darkMode;
+                    render();
+                } else if (action === 'download-cv') {
+                    showToast('في المشروع الفعلي سيتم تحميل ملف PDF المرفوع من قرص التخزين public.');
+                } else if (action === 'filter-cat') {
+                    state.filterCategory = el.dataset.slug || null;
+                    render();
+                } else if (action === 'filter-tech') {
+                    state.filterTechnology = state.filterTechnology === el.dataset.slug ? null : el.dataset.slug;
+                    render();
+                } else if (action === 'clear-filters') {
+                    state.filterCategory = null;
+                    state.filterTechnology = null;
+                    render();
+                } else if (action === 'open-project') {
+                    state.selectedProjectSlug = el.dataset.slug;
+                    state.view = 'project';
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    render();
+                } else if (action === 'external-demo' || action === 'external-repo') {
+                    showToast('في المشروع الفعلي يفتح هذا الزر الرابط الخارجي للمشروع في تبويب جديد.');
+                } else if (action === 'open-lightbox') {
+                    document.getElementById('lightbox-caption').textContent = el.dataset.caption;
+                    document.getElementById('lightbox-body').innerHTML = `<div class="w-full h-64 rounded-xl flex items-center justify-center text-white font-bold" style="background-color:${esc(el.dataset.color)}">${esc(el.dataset.caption)}</div>`;
+                    const lb = document.getElementById('lightbox');
+                    lb.classList.remove('hidden');
+                    lb.classList.add('flex');
+                } else if (action === 'admin-tab') {
+                    state.adminTab = el.dataset.tab;
+                    render();
+                } else if (action === 'open-msg') {
+                    const msg = state.data.messages.find(m => m.id === Number(el.dataset.id));
+                    if (msg && msg.status === 'new') msg.status = 'read';
+                    state.adminTab = 'messages';
+                    render();
+                } else if (action === 'mark-replied') {
+                    const msg = state.data.messages.find(m => m.id === Number(el.dataset.id));
+                    if (msg) msg.status = 'replied';
+                    showToast('تم تحديث حالة الرسالة إلى: تم الرد.');
+                    render();
+                } else if (action === 'del-msg') {
+                    state.data.messages = state.data.messages.filter(m => m.id !== Number(el.dataset.id));
+                    showToast('تم حذف الرسالة.');
+                    render();
+                } else if (action === 'del-project') {
+                    state.data.projects = state.data.projects.filter(p => p.id !== Number(el.dataset.id));
+                    showToast('تم حذف المشروع.');
+                    render();
+                } else if (action === 'del-skill') {
+                    state.data.skills = state.data.skills.filter(s => s.id !== Number(el.dataset.id));
+                    showToast('تم حذف المهارة.');
+                    render();
+                }
+            });
+
+            function closeLightbox() {
+                const lb = document.getElementById('lightbox');
+                lb.classList.add('hidden');
+                lb.classList.remove('flex');
+            }
+            document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
+            document.getElementById('lightbox').addEventListener('click', (e) => {
+                if (e.target.id === 'lightbox') closeLightbox();
+            });
+
+            render();
+        })();
+    </script>
+</body>
+</html>
